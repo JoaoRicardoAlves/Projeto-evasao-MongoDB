@@ -1,0 +1,11 @@
+[
+  {
+    "$group": {
+      "_id": "$motivo",
+      "total_evasoes": {"$sum": 1}
+    }
+  },
+  {
+    "$sort": {"total_evasoes": -1}
+  }
+]

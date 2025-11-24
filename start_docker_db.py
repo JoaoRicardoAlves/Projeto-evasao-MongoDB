@@ -11,15 +11,28 @@ def start_docker_compose():
         file_path = ROOT / file_name
         if file_path.exists():
             print(f"Iniciando o banco de dados usando {file_name}...")
-            subprocess.run(["docker", "compose", "-f", str(file_path), "up", "-d"])
-            print("Banco de dados iniciado!")
-            return True
+            # Tenta iniciar os serviços
+            result = subprocess.run(["docker", "compose", "-f", str(file_path), "up", "-d"], capture_output=True, text=True)
+            
+            if result.returncode != 0:
+                print("Falha ao executar 'docker compose up'.")
+                print("Erro:", result.stderr)
+                return False
+
+            # Verifica se o contêiner 'evasao_db' está em execução
+            check_result = subprocess.run(["docker", "ps", "-q", "-f", "name=evasao_db"], capture_output=True, text=True)
+            if check_result.stdout.strip():
+                print("Banco de dados iniciado com sucesso!")
+                return True
+            else:
+                print("O contêiner do banco de dados 'evasao_db' não está em execução. Verifique os logs do Docker.")
+                return False
+                
     print("Arquivo docker-compose.yml não encontrado na raiz do projeto.")
     return False
 
 if __name__ == "__main__":#Cria função a ser importada no main
-    started = start_docker_compose()
-    if started:
+    if start_docker_compose():
         print("Aguardando inicialização do banco de dados...")
         time.sleep(5)
         print("Banco de dados deve estar pronto para uso!")

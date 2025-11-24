@@ -1,18 +1,15 @@
-version: "3.8"
 services:
   db:
-    image: postgres:15
+    image: mongo:latest
     container_name: evasao_db
     restart: unless-stopped
     environment:
-      POSTGRES_USER: consulta
-      POSTGRES_PASSWORD: teste123
-      POSTGRES_DB: evasao
+      MONGO_INITDB_ROOT_USERNAME: consulta
+      MONGO_INITDB_ROOT_PASSWORD: teste123
     volumes:
-      - pgdata:/var/lib/postgresql/data
-      - ./schema.sql:/docker-entrypoint-initdb.d/schema.sql:ro
+      - mongodata:/data/db
     ports:
-      - "5432:5432"
+      - "27017:27017"
 
 volumes:
-  pgdata:
+  mongodata:

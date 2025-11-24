@@ -1,20 +1,29 @@
-# utils/splash_screen.py
 from conexion.db_connection import DBConnection
-from datetime import datetime
 
 class SplashScreen:
-    def __init__(self, db_connection: DBConnection):
-        self.db = db_connection
+    def __init__(self, db: DBConnection):
+        self.db = db
 
     def get_counts(self):
-        counts = {
-            "escolas": self.db.get_table_count('escola'),
-            "alunos": self.db.get_table_count('aluno'),
-            "evasoes": self.db.get_table_count('evasao')
-        }
-        return counts
+        """Obtém a contagem de documentos de cada coleção principal."""
+        try:
+            # Acessa as coleções e conta os documentos
+            escolas_count = self.db.get_collection('escolas').count_documents({})
+            alunos_count = self.db.get_collection('alunos').count_documents({})
+            evasoes_count = self.db.get_collection('evasoes').count_documents({})
+            
+            counts = {
+                "escolas": escolas_count,
+                "alunos": alunos_count,
+                "evasoes": evasoes_count
+            }
+            return counts
+        except Exception as e:
+            print(f"Erro ao obter contagem de registros no MongoDB: {e}")
+            return {"escolas": 0, "alunos": 0, "evasoes": 0}
 
     def display(self):
+        """Exibe a tela de boas-vindas com as contagens."""
         counts = self.get_counts()
         print("############################################################")
         print("##                                                        ##")
@@ -28,6 +37,6 @@ class SplashScreen:
         print("\nCRIADO POR:")
         print("- JOAO RICARDO, KEVEN PEREIRA, MATHEUS CARVALHO, DAVI MARTILIO, FERNANDO BICALHO")
         print("\nDISCIPLINA: Banco de Dados")
-        print(f"{datetime.now().year}/{'1' if datetime.now().month < 7 else '2'}")
+        print("2025/2")
         print("PROFESSOR: Howard Roatti")
         print("############################################################\n")

@@ -1,48 +1,59 @@
-# controller/controller_escola.py
 from conexion.db_connection import DBConnection
 from model.escola import Escola
+import random
 
 class ControllerEscola:
     def __init__(self, db_connection: DBConnection):
         self.db = db_connection
 
+    def get_collection(self):
+        return self.db.get_collection('escolas')
+
+    def _generate_unique_id(self):
+        while True:
+            new_id = random.randint(1, 9_999_999)
+            if self.get_collection().count_documents({'id_escola': new_id}) == 0:
+                return new_id
+
     def get_escola_by_id(self, id_escola: int):
-        query = "SELECT id_escola, nome_escola, cidade, estado, regiao FROM escola WHERE id_escola = %s"
-        result = self.db.execute_query(query, (id_escola,))
-        if result:
-            row = result[0]
-            return Escola(id_escola=row[0], nome_escola=row[1], cidade=row[2], estado=row[3], regiao=row[4])
+        doc = self.get_collection().find_one({'id_escola': id_escola}, {'_id': 0})
+        if doc:
+            return Escola(id_escola=doc.get('id_escola'), nome_escola=doc.get('nome_escola'), cidade=doc.get('cidade'), estado=doc.get('estado'), regiao=doc.get('regiao'))
         return None
 
     def get_all_escolas(self):
-        query = "SELECT id_escola, nome_escola, cidade, estado FROM escola ORDER BY nome_escola"
-        results = self.db.execute_query(query)
+        cursor = self.get_collection().find({}, {'_id': 0, 'id_escola': 1, 'nome_escola': 1, 'cidade': 1, 'estado': 1}).sort('nome_escola', 1)
         escolas = []
-        if results:
-            for row in results:
-                escolas.append(Escola(id_escola=row[0], nome_escola=row[1], cidade=row[2], estado=row[3]))
+        for doc in cursor:
+            escolas.append(Escola(id_escola=doc.get('id_escola'), nome_escola=doc.get('nome_escola'), cidade=doc.get('cidade'), estado=doc.get('estado')))
         return escolas
 
     def inserir_escola(self, escola: Escola):
-        query = "INSERT INTO escola (nome_escola, cidade, estado, regiao) VALUES (%s, %s, %s, %s)"
-        params = (escola.nome_escola, escola.cidade, escola.estado, escola.regiao)
-        self.db.execute_query(query, params)
+        id_escola = escola.id_escola or self._generate_unique_id()
+        self.get_collection().insert_one({
+            'id_escola': id_escola,
+            'nome_escola': escola.nome_escola,
+            'cidade': escola.cidade,
+            'estado': escola.estado,
+            'regiao': escola.regiao
+        })
         print("Escola inserida com sucesso!")
 
     def atualizar_escola(self, escola: Escola):
-        query = "UPDATE escola SET nome_escola = %s, cidade = %s, estado = %s, regiao = %s WHERE id_escola = %s"
-        params = (escola.nome_escola, escola.cidade, escola.estado, escola.regiao, escola.id_escola)
-        self.db.execute_query(query, params)
+        self.get_collection().update_one({'id_escola': escola.id_escola}, {
+            '$set': {
+                'nome_escola': escola.nome_escola,
+                'cidade': escola.cidade,
+                'estado': escola.estado,
+                'regiao': escola.regiao
+            }
+        })
         print("Escola atualizada com sucesso!")
 
     def remover_escola(self, id_escola: int):
-        # Verifica se a escola é FK na tabela aluno
-        check_query = "SELECT COUNT(1) FROM aluno WHERE id_escola = %s"
-        result = self.db.execute_query(check_query, (id_escola,))
-        if result and result[0][0] > 0:
-            print(f"Erro: A escola com ID {id_escola} não pode ser removida pois está associada a {result[0][0]} aluno(s).")
+        alunos_col = self.db.get_collection('alunos')
+        if alunos_col.count_documents({'id_escola': id_escola}) > 0:
+            print(f"Erro: A escola com ID {id_escola} não pode ser removida pois está associada a alunos.")
             return
-
-        query = "DELETE FROM escola WHERE id_escola = %s"
-        self.db.execute_query(query, (id_escola,))
+        self.get_collection().delete_one({'id_escola': id_escola})
         print("Escola removida com sucesso!")

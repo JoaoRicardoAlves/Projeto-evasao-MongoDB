@@ -1,0 +1,30 @@
+[
+  {
+    "$lookup": {
+      "from": "alunos",
+      "localField": "id_aluno",
+      "foreignField": "id_aluno",
+      "as": "aluno"
+    }
+  },
+  {"$unwind": "$aluno"},
+  {
+    "$lookup": {
+      "from": "escolas",
+      "localField": "aluno.id_escola",
+      "foreignField": "id_escola",
+      "as": "escola"
+    }
+  },
+  {"$unwind": "$escola"},
+  {
+    "$project": {
+      "_id": 0,
+      "nome_aluno": "$aluno.nome_aluno",
+      "nome_escola": "$escola.nome_escola",
+      "data_evasao": 1,
+      "motivo": 1,
+      "ano_letivo": 1
+    }
+  }
+]

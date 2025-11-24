@@ -6,18 +6,22 @@ from pathlib import Path
 ROOT = Path(__file__).parent
 
 def iniciar_banco():
-    script_path = ROOT / "start_docker_db.py"
-    subprocess.run(["python", str(script_path)], check=True)
+    """Tenta iniciar o banco de dados e retorna True em caso de sucesso."""
+    try:
+        # O script start_docker_db.py agora retorna um código de saída diferente de zero em caso de falha
+        subprocess.run(["python", str(ROOT / "start_docker_db.py")], check=True)
+        return True
+    except subprocess.CalledProcessError:
+        print("\nNão foi possível iniciar o banco de dados. O programa será encerrado.")
+        return False
 #===================================================================
 
-# Chama a função de inicialização
-iniciar_banco()
 # principal.py
 from conexion.db_connection import DBConnection
 from utils.splash_screen import SplashScreen
 from utils import config
 from reports.relatorios import Relatorios
-from popular_banco import popular_banco_de_dados
+import popular_banco # Importa o módulo para popular o banco
 
 # Importações de Controllers
 from controller.controller_escola import ControllerEscola
@@ -29,31 +33,37 @@ from model.escola import Escola
 from model.aluno import Aluno
 from model.evasao import Evasao
 
+# Chama a função de inicialização e encerra se falhar
+if not iniciar_banco():
+    exit()
+
 # Instancia a conexão com o banco de dados
 # ATENÇÃO: Substitua com suas credenciais do PostgreSQL
-db = DBConnection(db_name="evasao", user="consulta", password="teste123")
+db = DBConnection(uri="mongodb://consulta:teste123@localhost:27017/", db_name="evasao")
 
 # Instancia os controllers
 ctrl_escola = ControllerEscola(db)
 ctrl_aluno = ControllerAluno(db)
 ctrl_evasao = ControllerEvasao(db)
 relatorios = Relatorios(db)
-
+ 
 def verificar_e_popular_banco():
-    """Verifica se o banco de dados está vazio e o popula se necessário."""
-    total_escolas = db.get_table_count('escola')
-    if total_escolas == 0:
-        print("Banco de dados vazio. Iniciando o processo de povoamento com dados fictícios.")
-        print("Isso pode levar alguns instantes...")
-        print("========================================================================")
-        popular_banco_de_dados(db)
-        print("========================================================================")
-        print("Povoamento do banco de dados concluído com sucesso!")
-        input("Pressione Enter para iniciar a aplicação...")
-    else:
-        print("Banco de dados já populado. Iniciando aplicação...")
+    try:
+        total_escolas = db.get_collection('escolas').count_documents({})
+        total_alunos = db.get_collection('alunos').count_documents({})
+        total_evasoes = db.get_collection('evasoes').count_documents({})
 
-
+        if total_escolas == 0 or total_alunos == 0 or total_evasoes == 0:
+            print("Banco de dados incompleto/vazio. Iniciando povoamento com dados fictícios.")
+            popular_banco.run_all(db)
+            print("Povoamento do banco de dados concluído com sucesso!")
+            input("Pressione Enter para iniciar a aplicação...")
+        else:
+            print("Banco de dados já populado. Iniciando aplicação...")
+    except Exception as e:
+        print(f"Erro ao verificar ou popular o banco de dados: {e}")
+        print("Continuando sem popular o banco...")
+ 
 def run():
     config.clear_console()
     splash = SplashScreen(db)
@@ -105,7 +115,7 @@ def handle_inserir():
             nova_escola = Escola(nome_escola=nome, cidade=cidade, estado=estado, regiao=regiao)
             ctrl_escola.inserir_escola(nova_escola)
         elif entidade == '2': # Aluno
-            if db.get_table_count('escola') == 0:
+            if ctrl_escola.get_collection().count_documents({}) == 0:
                 print("\nERRO: Nenhuma escola cadastrada. Insira uma escola primeiro.")
                 continue
             nome = input("Nome do aluno: ")
@@ -121,7 +131,7 @@ def handle_inserir():
             else:
                 print("Escola não encontrada.")
         elif entidade == '3': # Evasão
-            if db.get_table_count('aluno') == 0:
+            if ctrl_aluno.get_collection().count_documents({}) == 0:
                 print("\nERRO: Nenhum aluno cadastrado. Insira um aluno primeiro.")
                 continue
             motivo = input("Motivo da evasão: ")
